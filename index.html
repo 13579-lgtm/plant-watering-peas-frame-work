@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Automated Plant Watering System: PEAS Framework</title>
+<meta name="claude:search" content="Educational website explaining an automated plant watering system as an AI agent using the PEAS framework (Performance measure, Environment, Actuators, Sensors). Includes a live time-lapse simulator with weather, tank level, pump control and a moisture graph showing how the agent decides to water, environment properties, state space, architecture and responsible AI notes. Useful for an AI mini project or viva.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF4F0;--surface:#FFFFFF;--ink:#13291C;--muted:#4A6354;--line:#C9D8CE;
+  --leaf:#2F7D45;--water:#1F6FA8;--soil:#6B4430;--warn:#B3541E;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1B14;--surface:#172A1F;--ink:#E6F0E9;--muted:#9DB5A5;--line:#2B4436;
+  --leaf:#6CC686;--water:#6AB4EA;--soil:#C79373;--warn:#F0955C;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1B14;--surface:#172A1F;--ink:#E6F0E9;--muted:#9DB5A5;--line:#2B4436;--leaf:#6CC686;--water:#6AB4EA;--soil:#C79373;--warn:#F0955C;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.05rem/1.6 Figtree,system-ui,sans-serif}
+h1,h2,h3{font-family:"Bricolage Grotesque",Georgia,sans-serif;line-height:1.1;margin:0 0 .5em;letter-spacing:-.02em}
+h1{font-size:clamp(2.4rem,7vw,4.6rem);font-weight:800}
+h2{font-size:clamp(1.7rem,4vw,2.4rem);font-weight:700}
+h3{font-size:1.25rem;font-weight:700}
+p{margin:0 0 1em;max-width:66ch}
+a{color:var(--water)}
+:focus-visible{outline:3px solid var(--water);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+header.hero{padding:64px 0 48px}
+.hero p.lead{font-size:1.2rem;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px}
+nav a{padding:8px 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);font-weight:500;font-size:.95rem;background:var(--surface)}
+nav a:hover{border-color:var(--leaf)}
+
+/* simulator */
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:20px}
+@media(max-width:760px){.sim{grid-template-columns:1fr}}
+.pot{position:relative;height:210px;max-width:260px;margin:0 auto 8px}
+.pot svg{width:100%;height:100%}
+.ctrl label{display:block;font-weight:600;margin-bottom:6px}
+.ctrl input[type=range]{width:100%;accent-color:var(--water)}
+.row{display:flex;gap:16px;flex-wrap:wrap;margin:14px 0}
+.row label{display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer}
+.row input{width:20px;height:20px;accent-color:var(--leaf)}
+.readout{border-left:4px solid var(--line);padding:4px 0 4px 14px;margin-top:14px;min-height:5.2em}
+.readout b{font-family:"Bricolage Grotesque",sans-serif}
+.act{display:inline-block;padding:6px 14px;border-radius:8px;font-weight:700;color:#fff;margin-top:6px}
+.act.on{background:var(--water)}.act.off{background:var(--muted)}.act.alert{background:var(--warn)}
+.drops circle{fill:var(--water);opacity:0}
+.watering .drops circle{animation:fall 1s infinite}
+.watering .drops circle:nth-child(2){animation-delay:.3s}.watering .drops circle:nth-child(3){animation-delay:.6s}
+@keyframes fall{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(46px)}}
+@media(prefers-reduced-motion:reduce){.watering .drops circle{animation:none;opacity:1}}
+
+/* PEAS grid */
+.peas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+@media(max-width:700px){.peas{grid-template-columns:1fr}}
+.peas article{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.peas article:nth-child(1){border-top:6px solid var(--leaf)}
+.peas article:nth-child(2){border-top:6px solid var(--soil)}
+.peas article:nth-child(3){border-top:6px solid var(--water)}
+.peas article:nth-child(4){border-top:6px solid var(--warn)}
+.peas h3 span{font-weight:500;color:var(--muted);font-size:1rem}
+ul{margin:0;padding-left:1.2em}li{margin:.3em 0}
+
+.tablewrap{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;min-width:520px;background:var(--surface)}
+th,td{text-align:left;padding:12px 14px;border:1px solid var(--line);vertical-align:top}
+th{font-family:"Bricolage Grotesque",sans-serif;background:color-mix(in srgb,var(--leaf) 12%,var(--surface))}
+
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin-top:20px}
+.flow div{flex:1 1 130px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;font-weight:600}
+.flow div small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+.flow i{align-self:center;font-style:normal;color:var(--muted);font-size:1.4rem}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;font-size:.92rem;line-height:1.5}
+footer{padding:32px 0 48px;color:var(--muted);border-top:1px solid var(--line);font-size:.95rem}
+.todo{display:inline-block;padding:2px 10px;border:1px dashed var(--warn);border-radius:6px;color:var(--warn);font-size:.92rem}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+@media(max-width:640px){.shots{grid-template-columns:1fr}}
+.shots div{border:2px dashed var(--line);border-radius:12px;min-height:130px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:var(--muted)}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.85rem;color:var(--muted)}
+.stats b{display:block;font:700 1.3rem "Bricolage Grotesque",sans-serif;color:var(--ink)}
+.bar{height:12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--water);transition:width .2s}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.p{background:var(--leaf);color:#fff;border-color:var(--leaf);font-weight:600}
+.chart{width:100%;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.log{max-height:150px;overflow:auto;font-size:.9rem;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);margin-top:10px}
+.log div{padding:2px 0}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+summary{font-weight:600;cursor:pointer}
+details p{margin:.6em 0 0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.sim{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+@media(max-width:760px){.sim{grid-template-columns:1fr}}
+
+.lab{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+@media(max-width:860px){.lab{grid-template-columns:1fr}}
+.scene{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.scene svg{display:block;width:100%;height:auto}
+.lcd{background:#1d2b1a;color:#b6f28a;font:600 .92rem/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px 14px;margin:10px;border-radius:8px;border:3px solid #0e160c;white-space:pre;overflow-x:auto}
+.hl{display:flex;justify-content:space-between;font-weight:600;font-size:.9rem;margin-bottom:4px}
+.peasbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.peasbox div{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:8px 10px;background:var(--surface);font-size:.86rem;line-height:1.35}
+.peasbox b{display:block;font-family:"Bricolage Grotesque",sans-serif}
+.peasbox .tp{border-left-color:var(--leaf)}.peasbox .te{border-left-color:var(--soil)}.peasbox .ta{border-left-color:var(--water)}.peasbox .ts{border-left-color:var(--warn)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;padding:7px 12px;background:var(--surface)}
+.seg button[aria-pressed=true]{background:var(--leaf);color:#fff;font-weight:600}
+.ctl{margin:12px 0}.ctl>span{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+.evs{display:flex;gap:6px;flex-wrap:wrap}.evs button{font-size:.9rem;padding:6px 10px}
+button.on{background:var(--water);color:#fff;border-color:var(--water)}
+.ctl input[type=range]{width:100%;accent-color:var(--leaf)}
+.cap{font-size:.88rem;color:var(--muted);margin:6px 0 0}
+#scene .drop{opacity:0}
+#scene.pumping .drop{animation:drip .8s linear infinite}
+@keyframes drip{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(24px)}}
+#flow{opacity:0;stroke-dasharray:8 8}
+#scene.pumping #flow{opacity:1;animation:dash .6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-16}}
+#blades{transform-origin:110px 225px}
+#scene.pumping #blades{animation:spin .5s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#rainfall{display:none}#scene.raining #rainfall{display:block}
+#rainfall line{animation:rain .55s linear infinite}
+@keyframes rain{from{transform:translateY(-20px)}to{transform:translateY(230px)}}
+#led{animation:blink 1.2s steps(2) infinite}@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#scene *{animation:none!important}#scene.pumping #flow{opacity:1}#scene.pumping .drop{opacity:1}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>A plant that never gets thirsty</h1>
+  <p class="lead">An automated plant watering system is a small AI agent. It senses the soil, decides whether the plant needs water, and acts. This site explains the system with the PEAS framework (Performance measure, Environment, Actuators, Sensors) and lets you run it.</p>
+  <nav aria-label="Sections">
+    <a href="#team">Team</a><a href="#contrib">Contributions</a><a href="#about">About</a><a href="#try">Simulation</a><a href="#peas">PEAS</a><a href="#env">Environment</a><a href="#states">Rules</a><a href="#arch">Architecture</a><a href="#agent">Agent type</a><a href="#parts">Components</a><a href="#circuit">Circuit</a><a href="#results">Results</a><a href="#uses">Uses</a><a href="#conclusion">Conclusion</a><a href="#viva">Q&amp;A</a><a href="#rai">Responsible AI</a>
+  </nav>
+</div></header>
+
+<main>
+<section id="team"><div class="wrap">
+  <h2>Project details</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Project title</th><td>Automated Plant Watering System using the PEAS framework</td></tr>
+    <tr><th>Subject</th><td>Artificial Intelligence (AI)</td></tr>
+    <tr><th>Team members</th><td>Kundan Patil (Team Leader), Harshwardhan Thorat, Krushna Mule, Ajinkya Nannaware</td></tr>
+    <tr><th>Class and division</th><td>D2A</td></tr>
+    <tr><th>College</th><td>MIT Academy of Engineering, Alandi</td></tr>
+    <tr><th>Guide</th><td>Ritu Dudhmal</td></tr>
+    <tr><th>Academic year</th><td>2026-27</td></tr>
+  </table></div>
+</div></section>
+
+<section id="contrib"><div class="wrap">
+  <h2>Team contributions</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Member</th><th>Role</th><th>Contribution</th></tr>
+    <tr><td>Kundan Patil</td><td>Team Leader and coordinator</td><td>Project planning, PEAS description, agent type, final review and presentation lead</td></tr>
+    <tr><td>Harshwardhan Thorat</td><td>Website and simulation</td><td>Website design, live simulation, publishing the site</td></tr>
+    <tr><td>Krushna Mule</td><td>Hardware and circuit</td><td>Components list, circuit diagram, sensor wiring and testing</td></tr>
+    <tr><td>Ajinkya Nannaware</td><td>Documentation and testing</td><td>Problem statement, environment characteristics, state space, Responsible AI, test results, references</td></tr>
+  </table></div>
+</div></section>
+
+<section id="about"><div class="wrap">
+  <h2>Problem and objectives</h2>
+  <div class="cols">
+    <div><h3>Problem</h3>
+      <p>People forget to water plants, travel for days, or water too much. Too little water makes plants wilt. Too much causes root rot and wastes water.</p>
+      <p>The goal is an agent that waters at the right time, in the right amount, without a person watching.</p></div>
+    <div><h3>Objectives</h3><ul>
+      <li>Measure soil moisture all the time</li>
+      <li>Start the pump only when soil is dry</li>
+      <li>Skip watering when it rains</li>
+      <li>Warn the owner when the tank is empty</li>
+      <li>Describe the system with the PEAS framework</li></ul></div>
+  </div>
+</div></section>
+
+<section id="try"><div class="wrap">
+  <h2>Live simulation</h2>
+  <p>Watch the agent look after a plant through day and night. The four PEAS boxes update live: Sensors read the percepts, the rule picks an action, Actuators act, and the plant’s health shows the Performance. Try the events to see how the agent copes.</p>
+  <div class="lab" id="lab">
+    <div class="scene">
+      <svg id="scene" viewBox="0 0 400 290" role="img" aria-label="Garden scene with a water tank, pump, pipe and a potted plant with a moisture sensor">
+        <defs><clipPath id="potclip"><path d="M232 190H328L318 266H242Z"/></clipPath></defs>
+        <rect id="sky" width="400" height="232" fill="#8fd0f5"/>
+        <circle id="sun" r="20" cx="60" cy="120" fill="#ffd34d"/>
+        <circle id="moon" cx="340" cy="60" r="14" fill="#e8ecf5" style="opacity:0"/>
+        <g id="clouds" fill="#fff"><ellipse cx="110" cy="60" rx="40" ry="16"/><ellipse cx="140" cy="50" rx="30" ry="15"/><ellipse cx="300" cy="88" rx="45" ry="17"/><ellipse cx="330" cy="76" rx="30" ry="14"/></g>
+        <g id="rainfall" stroke="#d4e9f8" stroke-width="2"></g>
+        <rect y="230" width="400" height="60" fill="#5b8a52"/>
+        <rect x="20" y="130" width="60" height="110" rx="6" fill="rgba(255,255,255,.35)" stroke="#27465e" stroke-width="3"/>
+        <rect id="tw" x="23" y="133" width="54" height="104" fill="#2b86c5"/>
+        <text x="50" y="258" text-anchor="middle" font-size="12" fill="#fff" font-weight="700">Water tank</text>
+        <path d="M80 225H140V130H280V158" fill="none" stroke="#6f7f8b" stroke-width="9"/>
+        <path d="M80 225H140V130H280V158" fill="none" stroke="#2b86c5" stroke-width="5"/>
+        <path id="flow" d="M80 225H140V130H280V158" fill="none" stroke="#bfe6ff" stroke-width="3"/>
+        <circle cx="110" cy="225" r="15" fill="#27465e"/>
+        <g id="blades" stroke="#fff" stroke-width="3"><line x1="100" y1="225" x2="120" y2="225"/><line x1="110" y1="215" x2="110" y2="235"/></g>
+        <text x="110" y="253" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Pump</text>
+        <rect x="274" y="156" width="12" height="8" rx="2" fill="#27465e"/>
+        <g fill="#2b86c5"><circle class="drop" cx="280" cy="168" r="3.5"/><circle class="drop" cx="275" cy="166" r="3" style="animation-delay:.25s"/><circle class="drop" cx="285" cy="166" r="3" style="animation-delay:.5s"/></g>
+        <path d="M232 190H328L318 266H242Z" fill="#c9774a" stroke="#8a4b2a" stroke-width="3"/>
+        <rect id="soil" x="232" y="214" width="96" height="80" fill="#5a3825" clip-path="url(#potclip)"/>
+        <rect x="226" y="184" width="108" height="10" rx="4" fill="#a85f36"/>
+        <rect x="299" y="204" width="7" height="48" rx="2" fill="#cfd6dc" stroke="#6f7f8b"/>
+        <circle id="led" cx="302" cy="198" r="4.5" fill="#3ddc84"/>
+        <text x="338" y="222" font-size="11" fill="#fff" font-weight="700">Moisture</text><text x="338" y="235" font-size="11" fill="#fff" font-weight="700">sensor</text>
+        <g id="plant"><path d="M280 188C280 160 280 140 280 118" stroke="#3f8f3b" stroke-width="5" fill="none"/>
+          <path class="leaf" d="M280 160C256 160 244 146 242 134C264 132 278 144 280 160Z"/>
+          <path class="leaf" d="M280 142C304 142 316 128 318 116C296 114 282 126 280 142Z"/>
+          <path class="leaf" d="M280 124C266 118 262 106 264 96C278 98 282 110 280 124Z"/>
+          <circle id="bloom" cx="280" cy="112" r="8" fill="#f4a6c0" style="opacity:0"/></g>
+        <rect x="268" y="6" width="126" height="24" rx="6" fill="rgba(0,0,0,.4)"/>
+        <text id="clock" x="331" y="23" text-anchor="middle" font-size="13" fill="#fff" font-weight="700"></text>
+        <g id="alertb" style="opacity:0"><rect x="8" y="6" width="190" height="24" rx="6" fill="#d9480f"/><text id="alerttxt" x="103" y="23" text-anchor="middle" font-size="13" fill="#fff" font-weight="700"></text></g>
+      </svg>
+      <div class="lcd" id="lcd" aria-label="Display on the controller"></div>
+    </div>
+    <div class="panel">
+      <div class="btns" style="margin-top:0"><button class="p" id="play">Pause</button><button id="skip">Skip a day</button><button id="reset">Reset</button></div>
+      <div class="hl"><span>Plant health</span><span id="hv">100</span></div>
+      <div class="bar"><i id="hfill" style="width:100%;background:var(--leaf)"></i></div>
+      <div class="peasbox">
+        <div class="tp"><b>P Performance</b><span id="tp"></span></div>
+        <div class="te"><b>E Environment</b><span id="te"></span></div>
+        <div class="ta"><b>A Actuators</b><span id="ta"></span></div>
+        <div class="ts"><b>S Sensors</b><span id="ts"></span></div>
+      </div>
+      <div class="readout" aria-live="polite" style="margin-top:0"><div>Rule: <b id="rule"></b></div><span class="act" id="act"></span></div>
+      <div class="ctl"><span>Weather</span><div class="seg" id="sgw"><button data-v="auto" aria-pressed="true">Auto</button><button data-v="sunny" aria-pressed="false">Sunny</button><button data-v="cloudy" aria-pressed="false">Cloudy</button><button data-v="rain" aria-pressed="false">Rain</button></div></div>
+      <div class="ctl"><span>Speed</span><div class="seg" id="sgs"><button data-v="1" aria-pressed="true">1x</button><button data-v="3" aria-pressed="false">3x</button><button data-v="8" aria-pressed="false">8x</button></div></div>
+      <div class="ctl"><span>Try an event</span><div class="evs" id="evs"><button data-ev="heat">Heatwave</button><button data-ev="storm">Storm</button><button data-ev="drain">Drain tank</button><button data-ev="fault">Sensor fault</button><button data-ev="refill">Refill tank</button><button data-ev="manual" id="bman">Manual pump: off</button></div></div>
+      <div class="ctl"><span>Start watering below <b id="stv">30</b>%</span><input id="st" type="range" min="10" max="45" value="30" aria-label="Start watering below"></div>
+      <div class="ctl"><span>Stop watering above <b id="spv">60</b>%</span><input id="sp" type="range" min="55" max="90" value="60" aria-label="Stop watering above"></div>
+    </div>
+  </div>
+  <svg class="chart" viewBox="0 0 400 120" role="img" aria-label="Graph of soil moisture over time"><g id="cg"></g></svg>
+  <p class="cap">Blue line: soil moisture. Green band: range between the start and stop levels. Blue bars: pump running.</p>
+  <div class="log" id="log" aria-live="off"></div>
+</div></section>
+
+<section id="peas"><div class="wrap">
+  <h2>The PEAS description</h2>
+  <p>PEAS defines the task an AI agent is built for. Here the agent is a microcontroller that looks after one plant or a small garden bed.</p>
+  <div class="peas">
+    <article><h3>P <span>Performance measure</span></h3><ul>
+      <li>Soil moisture stays inside the healthy range</li>
+      <li>No overwatering and no drying out</li>
+      <li>Least water used</li>
+      <li>Plant stays healthy and keeps growing</li>
+      <li>Fast response when soil becomes dry</li></ul></article>
+    <article><h3>E <span>Environment</span></h3><ul>
+      <li>Soil in a pot or garden bed</li>
+      <li>Plant type and its water need</li>
+      <li>Weather: temperature, humidity, rain, sunlight</li>
+      <li>Water tank with limited supply</li>
+      <li>Power supply and wiring</li></ul></article>
+    <article><h3>A <span>Actuators</span></h3><ul>
+      <li>Water pump or solenoid valve</li>
+      <li>Relay that switches the pump</li>
+      <li>LCD or LED status display</li>
+      <li>Buzzer or phone alert for an empty tank</li></ul></article>
+    <article><h3>S <span>Sensors</span></h3><ul>
+      <li>Soil moisture sensor</li>
+      <li>Temperature and humidity sensor (DHT11)</li>
+      <li>Rain sensor</li>
+      <li>Water level sensor in the tank</li>
+      <li>Light sensor (LDR), optional</li></ul></article>
+  </div>
+</div></section>
+
+<section id="env"><div class="wrap">
+  <h2>Environment characteristics</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Property</th><th>Value</th><th>Why</th></tr>
+    <tr><td>Observable</td><td>Partially</td><td>Sensors give a few readings at one spot. Deep roots and the real water need are hidden.</td></tr>
+    <tr><td>Agents</td><td>Single agent</td><td>Only the watering controller acts on the plant.</td></tr>
+    <tr><td>Deterministic</td><td>Stochastic</td><td>Rain, heat and sensor noise change the result of the same action.</td></tr>
+    <tr><td>Episodic</td><td>Sequential</td><td>Today’s watering affects tomorrow’s moisture.</td></tr>
+    <tr><td>Static</td><td>Dynamic</td><td>Soil dries and weather changes while the agent is deciding.</td></tr>
+    <tr><td>Discrete</td><td>Continuous</td><td>Moisture and temperature are continuous. Pump actions are discrete (on or off).</td></tr>
+  </table></div>
+</div></section>
+
+<section id="agent"><div class="wrap">
+  <h2>Agent type</h2>
+  <p>The watering controller is a <b>simple reflex agent</b>. It picks an action from the current percept using condition-action rules, with no planning.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Agent type</th><th>Fits this project?</th><th>Reason</th></tr>
+    <tr><td>Simple reflex</td><td>Yes (used)</td><td>Dry soil leads to pump ON. The rules are small and fast.</td></tr>
+    <tr><td>Model-based reflex</td><td>Possible upgrade</td><td>It would remember the last watering time and expected rain.</td></tr>
+    <tr><td>Goal-based</td><td>Not needed</td><td>The goal (moisture in range) is already built into the rules.</td></tr>
+    <tr><td>Utility-based</td><td>Future</td><td>It could trade off plant health against water saved.</td></tr>
+    <tr><td>Learning</td><td>Future</td><td>It could tune the 30% and 60% limits for each plant.</td></tr>
+  </table></div>
+</div></section>
+
+<section id="states"><div class="wrap">
+  <h2>State space, rules and algorithm</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>Moisture state:</b> Dry (below 30%), Moist (30 to 60%), Wet (above 60%)</li>
+        <li><b>Tank state:</b> OK or Empty</li>
+        <li><b>Weather state:</b> Rain or No rain</li>
+        <li><b>Actions:</b> Pump ON, Pump OFF, Raise alert</li>
+      </ul>
+      <p style="margin-top:1em">The agent is a <b>simple reflex agent</b> with condition-action rules. Remembering the last watering time makes it a <b>model-based reflex agent</b>. A learning agent could tune thresholds for each plant.</p>
+      <p>Starting at 30% and stopping at 60% leaves a gap (hysteresis), so the pump does not switch on and off rapidly.</p>
+    </div>
+<pre>loop every few minutes:
+  read moisture, rain, tank level
+  if tank is empty:
+      pump = OFF; alert()
+  else if rain detected:
+      pump = OFF
+  else if moisture &lt; 30:
+      pump = ON
+  else if moisture &gt; 60:
+      pump = OFF
+  if pump ON for more than limit:
+      pump = OFF; alert()   // safety cutoff
+  show status on display</pre>
+  </div>
+</div></section>
+
+<section id="arch"><div class="wrap">
+  <h2>Architecture and working</h2>
+  <div class="flow" role="list">
+    <div role="listitem">Plant and soil<small>Environment</small></div><i aria-hidden="true">&rarr;</i>
+    <div role="listitem">Sensors<small>Moisture, rain, tank</small></div><i aria-hidden="true">&rarr;</i>
+    <div role="listitem">Microcontroller<small>Arduino or ESP32 runs the rules</small></div><i aria-hidden="true">&rarr;</i>
+    <div role="listitem">Relay and pump<small>Actuators</small></div><i aria-hidden="true">&rarr;</i>
+    <div role="listitem">Water to plant<small>Feedback to sensors</small></div>
+  </div>
+  <ol style="margin-top:20px">
+    <li>The moisture sensor sends a voltage that the microcontroller converts to a percentage.</li>
+    <li>The rain and tank level sensors give the weather and supply state.</li>
+    <li>The program matches the state to a rule and picks an action.</li>
+    <li>The relay switches the pump on or off, and the display shows the result.</li>
+    <li>Water changes the soil, the sensor reads the new value, and the cycle repeats.</li>
+  </ol>
+</div></section>
+
+<section id="parts"><div class="wrap">
+  <h2>Components</h2>
+  <div class="tablewrap"><table>
+    <tr><th>Component</th><th>Role</th><th>PEAS part</th></tr>
+    <tr><td>Arduino Uno or ESP32</td><td>Runs the agent program</td><td>Agent</td></tr>
+    <tr><td>Soil moisture sensor</td><td>Measures how wet the soil is</td><td>Sensor</td></tr>
+    <tr><td>DHT11</td><td>Temperature and humidity</td><td>Sensor</td></tr>
+    <tr><td>Rain sensor</td><td>Detects rainfall</td><td>Sensor</td></tr>
+    <tr><td>Water level sensor</td><td>Checks the tank</td><td>Sensor</td></tr>
+    <tr><td>Relay module</td><td>Switches the pump safely</td><td>Actuator</td></tr>
+    <tr><td>Mini water pump and tube</td><td>Delivers water</td><td>Actuator</td></tr>
+    <tr><td>LCD, LED and buzzer</td><td>Shows status and alerts</td><td>Actuator</td></tr>
+  </table></div>
+</div></section>
+
+<section id="circuit"><div class="wrap">
+  <h2>Circuit connections</h2>
+  <p>Block-level wiring for an Arduino Uno. Pin numbers can change in your build, so edit them to match your circuit.</p>
+  <div class="tablewrap"><svg viewBox="0 0 700 320" style="min-width:640px;width:100%" role="img" aria-label="Wiring diagram: sensors connect to the Arduino inputs, and the relay, buzzer and LCD connect to its outputs" font-family="Figtree,sans-serif" font-size="13">
+    <g stroke="var(--muted)" stroke-width="1.5"><path d="M170 62H240"/><path d="M170 127H240"/><path d="M170 192H240"/><path d="M170 257H240"/><path d="M400 82H470"/><path d="M400 147H470"/><path d="M400 212H470"/><path d="M570 82H600"/></g>
+    <rect x="240" y="30" width="160" height="260" rx="12" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+    <text x="320" y="160" text-anchor="middle" font-weight="700" fill="var(--ink)">Arduino Uno</text>
+    <text x="320" y="178" text-anchor="middle" fill="var(--muted)">or ESP32</text>
+    <g fill="var(--surface)" stroke="var(--leaf)" stroke-width="2"><rect x="20" y="40" width="150" height="44" rx="8"/><rect x="20" y="105" width="150" height="44" rx="8"/><rect x="20" y="170" width="150" height="44" rx="8"/><rect x="20" y="235" width="150" height="44" rx="8"/></g>
+    <g fill="var(--ink)" text-anchor="middle"><text x="95" y="67">Soil moisture</text><text x="95" y="132">Rain sensor</text><text x="95" y="197">Water level</text><text x="95" y="262">DHT11</text></g>
+    <g fill="var(--water)" font-size="12"><text x="248" y="58">A0</text><text x="248" y="123">A1</text><text x="248" y="188">A2</text><text x="248" y="253">D2</text></g>
+    <g fill="var(--warn)" font-size="12" text-anchor="end"><text x="392" y="78">D7</text><text x="392" y="143">D8</text><text x="392" y="208">A4, A5</text></g>
+    <g fill="var(--surface)" stroke="var(--water)" stroke-width="2"><rect x="470" y="60" width="100" height="44" rx="8"/><rect x="470" y="125" width="100" height="44" rx="8"/><rect x="470" y="190" width="100" height="44" rx="8"/></g>
+    <rect x="600" y="60" width="90" height="44" rx="8" fill="var(--surface)" stroke="var(--soil)" stroke-width="2"/>
+    <g fill="var(--ink)" text-anchor="middle"><text x="520" y="87">Relay</text><text x="520" y="152">Buzzer</text><text x="520" y="210">LCD</text><text x="520" y="226" font-size="11" fill="var(--muted)">(I2C)</text><text x="645" y="87">Pump</text></g>
+  </svg></div>
+  <ul style="margin-top:14px">
+    <li>Sensors and the Arduino run on 5V. Connect all grounds together.</li>
+    <li>Power the pump from its own supply through the relay, never directly from an Arduino pin.</li>
+    <li>Keep the moisture sensor probe dry above the soil line to slow rusting.</li>
+  </ul>
+</div></section>
+
+<section id="uses"><div class="wrap">
+  <h2>Benefits, uses and future scope</h2>
+  <div class="cols">
+    <div><h3>Benefits and uses</h3><ul>
+      <li>Saves water and effort</li>
+      <li>Keeps plants healthy while owners travel</li>
+      <li>Home balconies, gardens and greenhouses</li>
+      <li>Farms, nurseries and college campuses</li></ul></div>
+    <div><h3>Limits and next steps</h3><ul>
+      <li>One sensor reads only one spot of soil</li>
+      <li>Cheap sensors rust and drift over time</li>
+      <li>Next: weather forecast input and a phone app</li>
+      <li>Next: learn the best thresholds for each plant</li>
+      <li>Next: solar power and several zones</li></ul></div>
+  </div>
+</div></section>
+
+<section id="viva"><div class="wrap">
+  <h2>Questions and answers</h2>
+  <details><summary>What type of agent is this?</summary><p>A simple reflex agent. It acts only on the current percept using condition-action rules. With a memory of past watering it becomes model-based.</p></details>
+  <details><summary>Why is the environment partially observable?</summary><p>The sensor measures one spot. The agent cannot see root depth, soil type differences or the plant’s true need.</p></details>
+  <details><summary>Why is it stochastic and dynamic?</summary><p>Weather and evaporation change the soil on their own, and the same pump action can give different results.</p></details>
+  <details><summary>What is the performance measure?</summary><p>Keeping moisture in the healthy range with the least water, and keeping the plant alive and healthy.</p></details>
+  <details><summary>What happens if a sensor fails?</summary><p>The pump has a maximum run time. If it runs too long, the agent stops it and raises an alert.</p></details>
+</div></section>
+
+<section id="rai"><div class="wrap">
+  <h2>Responsible AI</h2>
+  <ul>
+    <li><b>Resource care:</b> Rain and moisture checks stop waste of water.</li>
+    <li><b>Safety:</b> A maximum pump run time prevents flooding. A relay and low-voltage parts keep the circuit safe.</li>
+    <li><b>Transparency:</b> The display shows the reading and the rule that fired, so a person can see why the pump started.</li>
+    <li><b>Human control:</b> A manual override lets the owner water or stop at any time.</li>
+    <li><b>Privacy:</b> The system stores only plant data and needs no personal information.</li>
+  </ul>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2>Test results</h2>
+  <p>Each test checks one rule. The expected result comes from the rules above. Fill in what you observe when you test the hardware or the simulation.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Test</th><th>Condition</th><th>Expected</th><th>Observed</th></tr>
+    <tr><td>1</td><td>Moisture below 30%</td><td>Pump ON</td><td><span class="todo">Add result</span></td></tr>
+    <tr><td>2</td><td>Moisture above 60%</td><td>Pump OFF</td><td><span class="todo">Add result</span></td></tr>
+    <tr><td>3</td><td>Moisture 30 to 60%</td><td>Keep the current state</td><td><span class="todo">Add result</span></td></tr>
+    <tr><td>4</td><td>Rain detected, soil dry</td><td>Pump OFF</td><td><span class="todo">Add result</span></td></tr>
+    <tr><td>5</td><td>Tank empty</td><td>Pump OFF and alert</td><td><span class="todo">Add result</span></td></tr>
+    <tr><td>6</td><td>Pump runs too long</td><td>Safety cutoff and alert</td><td><span class="todo">Add result</span></td></tr>
+  </table></div>
+  <h3 style="margin-top:28px">Photos and demo</h3>
+  <div class="shots"><div>Add a photo of the hardware setup</div><div>Add a photo of the circuit</div><div>Add a demo video link</div></div>
+</div></section>
+
+<section id="conclusion"><div class="wrap">
+  <h2>Conclusion</h2>
+  <p>The automated plant watering system shows how the PEAS framework turns a real problem into an agent design. Sensors give percepts, simple reflex rules choose actions, and the pump acts on the environment. The simulation shows the agent holding soil moisture inside the healthy range while saving water in rain and stopping safely when the tank is empty.</p>
+  <p>Future versions can add weather forecasts, a phone app, and learning of the best moisture limits for each plant.</p>
+</div></section>
+
+<section id="refs"><div class="wrap">
+  <h2>References</h2>
+  <ul>
+    <li>Russell, S. and Norvig, P. <i>Artificial Intelligence: A Modern Approach</i> (PEAS framework and agent types)</li>
+    <li>Arduino documentation: analog input and relay control</li>
+    <li>Sensor datasheets: capacitive soil moisture sensor, DHT11</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">AI mini project: Automated Plant Watering System using the PEAS framework. MIT Academy of Engineering, Alandi. Class D2A, 2026-27. Guide: Ritu Dudhmal.</div></footer>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},TPD=96;
+var S,timer=null,userPaused=false,cfg={wx:'auto',spd:1,start:30,stop:60};
+var clamp=function(v){return Math.max(0,Math.min(100,v))};
+var leaves=[].slice.call(document.querySelectorAll('#plant .leaf'));
+var rf=$('rainfall'),NS='http://www.w3.org/2000/svg';
+for(var i=0;i<20;i++){var ln=document.createElementNS(NS,'line');var x=i*20+Math.random()*12;ln.setAttribute('x1',x);ln.setAttribute('x2',x-3);ln.setAttribute('y1',0);ln.setAttribute('y2',14);ln.style.animationDelay=(-Math.random()*.55).toFixed(2)+'s';rf.appendChild(ln)}
+function log(m){var d=document.createElement('div');d.textContent='Day '+S.day+': '+m;$('log').prepend(d);while($('log').children.length>40)$('log').lastChild.remove()}
+function init(){S={t:28,day:1,m:45,tank:100,water:0,dayWater:0,cycles:0,pump:false,run:0,health:100,grow:0,hm:[],pp:[],dayW:'sunny',heat:0,storm:0,fault:0,manual:false,alert:false,msg:'',last:null,dry:false};$('log').innerHTML='';$('bman').textContent='Manual pump: off';$('bman').classList.remove('on');newDay()}
+function newDay(){var r=Math.random();S.dayW=r<.45?'sunny':r<.75?'cloudy':'rain';if(cfg.wx==='auto')log('Weather today: '+S.dayW)}
+function wx(){return S.storm>0?'rain':cfg.wx!=='auto'?cfg.wx:S.dayW}
+function summary(){log('Day '+S.day+' finished. Health '+Math.round(S.health)+', water used '+S.dayWater.toFixed(2)+' L');S.dayWater=0}
+function step(){
+  S.t++;var d=Math.floor(S.t/TPD)+1;if(d!==S.day){summary();S.day=d;newDay()}
+  var hr=(S.t%TPD)/4,night=hr<6||hr>=19,w=wx(),rain=w==='rain';
+  if(S.heat>0&&--S.heat===0)log('Heatwave over');
+  if(S.storm>0&&--S.storm===0)log('Storm over');
+  if(S.fault>0&&--S.fault===0)log('Sensor fault cleared');
+  var evap=(w==='sunny'?.26:w==='cloudy'?.13:.04)*(S.heat>0?2.2:1)*(night?.4:1);
+  S.m-=evap;if(rain)S.m+=.55;
+  var reading=S.fault>0?80:clamp(S.m+(Math.random()-.5));
+  var empty=S.tank<=0,was=S.pump,rule,cut=false;
+  if(S.manual&&!empty){S.pump=true;rule='Manual override by owner'}
+  else if(empty){S.pump=false;rule='Tank is empty'}
+  else if(rain){S.pump=false;rule='Rain detected, skip watering'}
+  else if(reading<cfg.start){S.pump=true;rule='Soil dry (below '+cfg.start+'%)'}
+  else if(reading>cfg.stop){S.pump=false;rule='Soil wet (above '+cfg.stop+'%)'}
+  else rule='Soil in range, keep pump '+(S.pump?'ON':'OFF');
+  if(S.pump&&!S.manual){S.run++;if(S.run>45){S.pump=false;S.run=0;cut=true;rule='Safety cutoff: pump ran too long';log('Safety cutoff. Check the sensor and tank.')}}else if(!S.pump)S.run=0;
+  S.alert=empty||cut;S.msg=empty?'Refill tank':cut?'Pump cutoff':'';
+  if(S.pump){S.m+=1.3;S.tank=Math.max(0,S.tank-.7);S.water+=.012;S.dayWater+=.012}
+  S.m=clamp(S.m);
+  if(S.pump&&!was){S.cycles++;log('Pump ON, sensor reads '+Math.round(reading)+'%')}
+  if(!S.pump&&was)log('Pump OFF, sensor reads '+Math.round(reading)+'%');
+  if(empty&&S.t%TPD===1)log('Alert: tank is empty');
+  if(S.m<15)S.health-=.35;else if(S.m>85)S.health-=.25;else if(S.m>=28&&S.m<=70)S.health+=.08;
+  S.health=clamp(S.health);
+  if(S.m>=25&&S.m<=75&&S.health>50)S.grow=Math.min(1,S.grow+.0015);
+  if(S.m<15&&!S.dry){S.dry=true;log('Plant is wilting. Real soil moisture is '+Math.round(S.m)+'%')}
+  if(S.m>25)S.dry=false;
+  S.hm.push(S.m);S.pp.push(S.pump);if(S.hm.length>240){S.hm.shift();S.pp.shift()}
+  S.last={reading:reading,w:w,rule:rule,hr:hr,night:night,empty:empty,rain:rain,
+    act:empty?'Pump OFF and alert: refill tank':S.pump?'Pump ON':'Pump OFF',cls:empty?'alert':S.pump?'on':'off'};
+}
+function draw(){
+  var L=S.last||{reading:S.m,w:wx(),rule:'Starting up',hr:(S.t%TPD)/4,night:false,empty:false,rain:false,act:'Pump OFF',cls:'off'};
+  var w=L.w,night=L.night,hr=L.hr,m=S.m,sc=$('scene');
+  $('sky').setAttribute('fill',night?'#16243b':w==='sunny'?'#8fd0f5':w==='cloudy'?'#b3bec8':'#7f8f9c');
+  var f=(hr-6)/13;
+  if(!night){$('sun').setAttribute('cx',(40+f*320).toFixed(0));$('sun').setAttribute('cy',(135-Math.sin(f*Math.PI)*100).toFixed(0));$('sun').style.opacity=w==='sunny'?1:w==='cloudy'?.5:.15}else $('sun').style.opacity=0;
+  $('moon').style.opacity=night?1:0;
+  $('clouds').style.opacity=w==='sunny'?.2:1;$('clouds').setAttribute('fill',w==='rain'?'#aab4bd':'#fff');
+  sc.classList.toggle('raining',w==='rain');sc.classList.toggle('pumping',S.pump);
+  var th=104*S.tank/100;$('tw').setAttribute('y',(237-th).toFixed(1));$('tw').setAttribute('height',th.toFixed(1));
+  $('soil').setAttribute('y',(266-80*(.15+.85*m/100)).toFixed(1));$('soil').style.opacity=(.55+.4*m/100).toFixed(2);
+  var sx=.6+.5*S.grow,wilt=(.55+.45*S.health/100)*(m<15?.8:1);
+  $('plant').setAttribute('transform','translate(280 188) scale('+sx.toFixed(3)+' '+(sx*wilt).toFixed(3)+') translate(-280 -188)');
+  var col='hsl('+(40+85*S.health/100).toFixed(0)+',55%,'+(S.health>50?38:40)+'%)';
+  leaves.forEach(function(l){l.setAttribute('fill',col)});
+  $('bloom').style.opacity=S.grow>.85&&S.health>60?1:0;
+  $('led').setAttribute('fill',S.fault>0?'#e5484d':'#3ddc84');
+  var hh=Math.floor(hr),mm=(S.t%4)*15,temp=(w==='sunny'?32:w==='cloudy'?27:23)+(S.heat>0?7:0)-(night?7:0);
+  $('clock').textContent='Day '+S.day+', '+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+', '+temp+' C';
+  $('alertb').style.opacity=S.alert?1:0;$('alerttxt').textContent='Alert: '+S.msg;
+  $('lcd').textContent='SOIL '+Math.round(L.reading)+'%   TANK '+Math.round(S.tank)+'%\n'+(S.alert?'ALERT: '+S.msg.toUpperCase():'PUMP:'+(S.pump?'ON ':'OFF')+'  RAIN:'+(L.rain?'YES':'NO'));
+  $('hv').textContent=Math.round(S.health);$('hfill').style.width=S.health+'%';$('hfill').style.background=S.health>60?'var(--leaf)':S.health>30?'#e0a800':'var(--warn)';
+  $('tp').textContent='Health '+Math.round(S.health)+', water used '+S.water.toFixed(2)+' L, '+S.cycles+' pump cycles';
+  $('te').textContent=w.charAt(0).toUpperCase()+w.slice(1)+', '+temp+' C. Real soil moisture '+Math.round(m)+'%';
+  $('ta').textContent='Pump '+(S.pump?'ON':'OFF')+(S.alert?', buzzer ON':', buzzer off');
+  $('ts').textContent='Moisture '+(S.fault>0?'80% (FAULT)':Math.round(L.reading)+'%')+', rain '+(L.rain?'yes':'no')+', tank '+Math.round(S.tank)+'%';
+  $('rule').textContent=L.rule;$('act').textContent=L.act;$('act').className='act '+L.cls;
+  var y=function(v){return (118-v*1.16).toFixed(1)},n=S.hm.length,dx=400/239,h='',s0=-1,i;
+  h+='<rect x="0" y="'+y(cfg.stop)+'" width="400" height="'+(y(cfg.start)-y(cfg.stop)).toFixed(1)+'" fill="var(--leaf)" opacity=".16"/>';
+  for(i=0;i<=n;i++){var on=i<n&&S.pp[i];if(on&&s0<0)s0=i;if(!on&&s0>=0){h+='<rect x="'+(s0*dx).toFixed(1)+'" y="0" width="'+Math.max(1,(i-s0)*dx).toFixed(1)+'" height="118" fill="var(--water)" opacity=".22"/>';s0=-1}}
+  h+='<polyline fill="none" stroke="var(--water)" stroke-width="2" points="'+S.hm.map(function(v,i){return (i*dx).toFixed(1)+','+y(v)}).join(' ')+'"/>';
+  $('cg').innerHTML=h;
+}
+function loop(){for(var i=0;i<cfg.spd;i++)step();draw()}
+function setPlaying(on,byUser){
+  if(byUser)userPaused=!on;
+  if(on&&!timer)timer=setInterval(loop,100);
+  if(!on&&timer){clearInterval(timer);timer=null}
+  $('play').textContent=on?'Pause':'Play';
+}
+function seg(id,fn){var el=$(id);el.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;[].forEach.call(el.children,function(x){x.setAttribute('aria-pressed',x===b)});fn(b.dataset.v)})}
+seg('sgw',function(v){cfg.wx=v;log('Weather set to '+v);draw()});
+seg('sgs',function(v){cfg.spd=+v});
+$('play').onclick=function(){setPlaying(!timer,true)};
+$('skip').onclick=function(){for(var i=0;i<TPD;i++)step();draw()};
+$('reset').onclick=function(){init();draw()};
+$('evs').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;var v=b.dataset.ev;
+  if(v==='heat'){S.heat=2*TPD;log('Heatwave for 2 days: soil dries much faster')}
+  if(v==='storm'){S.storm=TPD;log('Storm for one day')}
+  if(v==='drain'){S.tank=8;log('Tank drained to 8%')}
+  if(v==='fault'){S.fault=TPD;log('Sensor fault: the sensor is stuck at 80%, so the agent thinks the soil is wet')}
+  if(v==='refill'){S.tank=100;S.alert=false;log('Tank refilled')}
+  if(v==='manual'){S.manual=!S.manual;b.textContent='Manual pump: '+(S.manual?'on':'off');b.classList.toggle('on',S.manual);log('Manual pump '+(S.manual?'on':'off'))}
+  draw();
+});
+$('st').oninput=function(){cfg.start=+this.value;if(cfg.stop<cfg.start+15){cfg.stop=cfg.start+15;$('sp').value=cfg.stop}$('stv').textContent=cfg.start;$('spv').textContent=cfg.stop;draw()};
+$('sp').oninput=function(){cfg.stop=+this.value;if(cfg.start>cfg.stop-15){cfg.start=cfg.stop-15;$('st').value=cfg.start}$('stv').textContent=cfg.start;$('spv').textContent=cfg.stop;draw()};
+init();draw();
+if('IntersectionObserver' in window){new IntersectionObserver(function(es){var v=es[0].isIntersecting;if(v&&!userPaused&&!timer)setPlaying(true);if(!v&&timer)setPlaying(false)},{threshold:.35}).observe($('lab'))}else setPlaying(true);
+})();
+</script>
+</body>
+</html>
